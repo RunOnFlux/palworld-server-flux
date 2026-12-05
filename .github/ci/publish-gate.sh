@@ -37,7 +37,7 @@ read_manifest() {
     return 0
   fi
   raw=""
-  if grep -qiE 'not found|manifest unknown|repository does not exist' "${err}"; then
+  if grep -qiE ': not found$|manifest unknown|repository does not exist' "${err}"; then
     rm -f "${err}"
     return 0
   fi
@@ -49,7 +49,8 @@ read_manifest() {
 published=""
 read_manifest "${image}:latest"
 if [ -n "${raw}" ]; then
-  case "$(jq -r '.mediaType // empty' <<<"${raw}")" in
+  # OCI only says SHOULD for mediaType: without it, an index is told by its manifests list.
+  case "$(jq -r '.mediaType // (if (.manifests | type) == "array" then "application/vnd.oci.image.index.v1+json" else empty end)' <<<"${raw}")" in
     application/vnd.oci.image.index.v1+json|application/vnd.docker.distribution.manifest.list.v2+json)
       platform="$(jq -r '[.manifests[] | select(.platform.architecture == "amd64" and .platform.os == "linux")][0].digest // empty' <<<"${raw}")"
       if [ -n "${platform}" ]; then read_manifest "${image}@${platform}"; else raw=""; fi

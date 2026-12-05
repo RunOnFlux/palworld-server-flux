@@ -86,16 +86,32 @@ fi
 # Packages whose security updates are applied the same week.
 URGENT='^(libc6|libc6-i386|libc-bin|libssl[0-9a-z.]*|openssl|ca-certificates|curl|libcurl[0-9a-z.-]*|libgnutls[0-9a-z.]*|libnghttp2-[0-9a-z]*|zlib1g|libstdc\+\+6|libgcc-s1|lib32gcc-s1|lib32stdc\+\+6)(:[a-z0-9]+)?$'
 monthly=false
-[ "$(date -u +%d)" -le 7 ] && monthly=true
+# Only the scheduled run is the monthly rebuild: a push in the first week of the month is not.
+[ "${GITHUB_EVENT_NAME:-}" = schedule ] && [ "$(date -u +%d)" -le 7 ] && monthly=true
 
 now=()
 later=()
 
+# The published :latest, read once. A failed read stops the check: deciding on a guess ("no
+# label, so build") would publish on an ordinary week. Only a missing tag or repository reads
+# as "nothing published".
+published_json=""
+published_err="$(mktemp)"
+if published_json="$(docker buildx imagetools inspect "${image}:latest" --format '{{json .Image}}' 2>"${published_err}")"; then
+  :
+elif grep -qiE ': not found$|manifest unknown|repository does not exist' "${published_err}"; then
+  published_json='{}'
+else
+  echo "::error::could not read ${image}:latest from the registry: $(tr '\n' ' ' <"${published_err}")"
+  rm -f "${published_err}"
+  exit 1
+fi
+rm -f "${published_err}"
+
 # A label of the published image (one platform, or the amd64 entry of a multi-platform one).
 published_label() {
-  docker buildx imagetools inspect "${image}:latest" --format '{{json .Image}}' 2>/dev/null \
-    | jq -r --arg k "$1" 'if has("config") then . else ([to_entries[] | select(.key | test("amd64")) | .value][0] // {}) end
-                          | .config.Labels[$k] // empty' || true
+  jq -r --arg k "$1" 'if has("config") then . else ([to_entries[] | select(.key | test("amd64")) | .value][0] // {}) end
+                          | .config.Labels[$k] // empty' <<<"${published_json}" || true
 }
 
 # 1. A new upstream release.
