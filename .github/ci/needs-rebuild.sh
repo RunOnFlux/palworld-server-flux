@@ -8,6 +8,10 @@
 # Writes to $GITHUB_OUTPUT:
 #   version      the upstream STABLE release (vX.Y.Z) to build on: FORCE_VERSION, or the newest
 #   build        true or false
+#   fresh        true when the build is FOR package updates: the build then skips the cache.
+#                The package step's instruction never changes, so a cached build replays
+#                the old layer, applies nothing, and gives back the published image - which
+#                the next check finds still missing the same updates (palworld 2026-11-30).
 #
 # A push or a manual run always builds. A SCHEDULED run (Mondays) builds only when there is
 # something to apply, because every image published as :latest restarts every server running it
@@ -48,6 +52,7 @@ echo "version=${version}" >>"${out}"
 echo "newest stable upstream release: ${version}"
 
 if [ "${GITHUB_EVENT_NAME:-}" != "schedule" ]; then
+  echo "fresh=false" >>"${out}"
   echo "build=true" >>"${out}"
   echo "a ${GITHUB_EVENT_NAME:-manual} run: building"
   exit 0
@@ -120,8 +125,10 @@ updates="$(docker run --rm --pull always --user 0 --entrypoint sh "${image}:late
 security="$(grep -- 'Debian-Security' <<<"${updates}" | awk '{print $2}' || true)"
 urgent="$(grep -E "${URGENT}" <<<"${security}" || true)"
 other="$(grep -c . <<<"${updates}" || true)"
+fresh=false
 if [ -n "${urgent}" ]; then
   now+=("security updates for $(tr '\n' ' ' <<<"${urgent}")")
+  fresh=true
 fi
 if [ "${other:-0}" -gt 0 ]; then
   echo "waiting in the published image: $(awk '{print $2}' <<<"${updates}" | tr '\n' ' ')"
@@ -130,9 +137,12 @@ fi
 
 if [ "${#now[@]}" -gt 0 ]; then
   printf 'building now: %s\n' "${now[@]}"
+  # A build for another reason on the monthly Monday applies the waiting updates too.
+  if [ "${#later[@]}" -gt 0 ] && [ "${monthly}" = true ]; then fresh=true; fi
   echo "build=true" >>"${out}"
 elif [ "${#later[@]}" -gt 0 ] && [ "${monthly}" = true ]; then
   printf 'building (the monthly rebuild): %s\n' "${later[@]}"
+  fresh=true
   echo "build=true" >>"${out}"
 elif [ "${#later[@]}" -gt 0 ]; then
   printf 'left for the monthly rebuild (first Monday): %s\n' "${later[@]}"
@@ -141,3 +151,4 @@ else
   echo "nothing new: ${image}:latest stays as it is, and no server restarts"
   echo "build=false" >>"${out}"
 fi
+echo "fresh=${fresh}" >>"${out}"

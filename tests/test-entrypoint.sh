@@ -40,7 +40,7 @@ logs() { docker logs "${CONTAINER}" 2>&1; }
 # a line that never arrives still fails, just five seconds later.
 saw() {
   for _ in $(seq 1 5); do
-    logs | grep -qF "$1" && { echo yes; return; }
+    grep -qF "$1" < <(logs) && { echo yes; return; }
     sleep 1
   done
   echo no
@@ -140,7 +140,7 @@ chmod 0755 "${tmp}/init.sh"
 remove_container() {
   docker rm -f "${CONTAINER}" >/dev/null 2>&1
   for _ in $(seq 1 30); do
-    docker ps -a --format '{{.Names}}' | grep -qx "${CONTAINER}" || return 0
+    grep -qx "${CONTAINER}" < <(docker ps -a --format '{{.Names}}') || return 0
     sleep 1
   done
   echo "  FAIL could not remove the previous test container"
@@ -161,7 +161,7 @@ run_stub() {
     -v "${tmp}/init.sh:/home/steam/server/init.sh:ro" \
     "${IMAGE}" >/dev/null
   for _ in $(seq 1 30); do
-    logs | grep -q "stub: started" && return 0
+    grep -q "stub: started" < <(logs) && return 0
     sleep 1
   done
   echo "  FAIL container never started the stub"
@@ -176,7 +176,7 @@ run_stub() {
 # disk.
 wait_for() {
   for _ in $(seq 1 "$2"); do
-    logs | grep -qF "$1" && return 0
+    grep -qF "$1" < <(logs) && return 0
     sleep 1
   done
   printf '  FAIL timed out after %ss waiting for: %s\n' "$2" "$1"
@@ -225,7 +225,7 @@ if run_stub ignore; then
   check "flux.log is at /var/log/flux" 0 "$(docker exec "${CONTAINER}" test -s /var/log/flux/flux.log; echo $?)"
   check "and not on the synced volume" 1 "$(docker exec "${CONTAINER}" test -e /palworld/Pal/Saved/flux-guard.log; echo $?)"
   check "the banner is in the container output" yes \
-    "$(logs | grep -q 'Palworld server image by FluxCloud - https://runonflux.com' && echo yes || echo no)"
+    "$(grep -q 'Palworld server image by FluxCloud - https://runonflux.com' < <(logs) && echo yes || echo no)"
   check "and in flux.log" yes \
     "$(docker exec "${CONTAINER}" grep -q 'Host this and 30+ other games in one click: https://runonflux.com/games' /var/log/flux/flux.log && echo yes || echo no)"
   check "at the container start and again for each generation" yes \

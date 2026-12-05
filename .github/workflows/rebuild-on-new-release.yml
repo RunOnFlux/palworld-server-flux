@@ -26,6 +26,11 @@ on:
         description: 'Upstream tag to build (e.g. v2.7.2). Blank = newest stable.'
         required: false
         default: ''
+      publish:
+        description: 'Push the image when it differs from the published one. false = build and compare only.'
+        type: boolean
+        required: false
+        default: true
 
 env:
   IMAGE_NAME: runonflux/palworld-server-flux
@@ -56,6 +61,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       build: ${{ steps.check.outputs.build }}
+      fresh: ${{ steps.check.outputs.fresh }}
       version: ${{ steps.check.outputs.version }}
     steps:
       - uses: actions/checkout@v4
@@ -89,7 +95,45 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Build and push
+      # Built first and pushed only when it is a different image from the published one: a
+      # build that came entirely from the cache is the published image again, and pushing it
+      # would still give :latest a new digest - every server restarts for nothing (see
+      # .github/ci/publish-gate.sh). A build for package updates skips the cache, or it
+      # would replay the old package layer and apply nothing.
+      - name: Build
+        id: candidate
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          provenance: false
+          no-cache: ${{ needs.check.outputs.fresh == 'true' }}
+          outputs: type=oci,dest=/tmp/candidate.tar
+          build-args: |
+            PALWORLD_VERSION=${{ needs.check.outputs.version }}
+            FLUX_IMAGE_VERSION=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.base.name=docker.io/${{ env.BASE_REPO }}:${{ needs.check.outputs.version }}
+            org.opencontainers.image.base.version=${{ needs.check.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Same image as the published one?
+        id: gate
+        env:
+          METADATA: ${{ steps.candidate.outputs.metadata }}
+        run: |
+          config="$(jq -r '."containerimage.config.digest" // empty' <<<"${METADATA}")"
+          [ -n "${config}" ] || { echo "::error::the build reported no config digest"; exit 1; }
+          .github/ci/publish-gate.sh "${IMAGE_NAME}" "${config}"
+          echo "config=${config}" >>"${GITHUB_OUTPUT}"
+
+      # The same inputs again, now every layer from the cache the step above just wrote:
+      # the image pushed is the one the gate compared.
+      - name: Push
+        if: steps.gate.outputs.publish == 'true' && github.event.inputs.publish != 'false'
+        id: push
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -105,4 +149,15 @@ jobs:
             org.opencontainers.image.base.version=${{ needs.check.outputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+
+      - name: Pushed what the gate compared
+        if: steps.gate.outputs.publish == 'true' && github.event.inputs.publish != 'false'
+        env:
+          METADATA: ${{ steps.push.outputs.metadata }}
+          EXPECTED: ${{ steps.gate.outputs.config }}
+        run: |
+          pushed="$(jq -r '."containerimage.config.digest" // empty' <<<"${METADATA}")"
+          echo "compared ${EXPECTED}, pushed ${pushed}"
+          if [ "${pushed}" != "${EXPECTED}" ]; then
+            echo "::warning::the pushed image is not the one the gate compared (the cache did not cover the push build)"
+          fi
