@@ -7,10 +7,11 @@ name: Test, and rebuild on a new upstream release
 #
 # Publishing :latest DOES reach running servers: FluxOS's image update service
 # checks every app's tag every six hours and soft-redeploys onto a new image, which
-# restarts the server. So a scheduled run publishes only when there is something to
-# apply (.github/ci/needs-rebuild.sh): a new stable upstream release, an urgent
-# security update, or commits on main the published image does not have. A push to
-# main or a manual run always builds.
+# restarts the server. So a scheduled run or a push to main publishes only when there
+# is something to apply (.github/ci/needs-rebuild.sh): a new stable upstream release,
+# an urgent security update, the monthly package updates, or commits the published
+# image does not have that touch its inputs. A manual run always builds. And no run
+# pushes an image that is the published one again (.github/ci/publish-gate.sh).
 
 on:
   schedule:
@@ -54,8 +55,8 @@ jobs:
       - name: Unit tests
         run: ./tests/test-flux.sh
 
-  # Which upstream release, and is there anything to publish? Always yes for a push or a
-  # manual run; for the scheduled run, see .github/ci/needs-rebuild.sh.
+  # Which upstream release, and is there anything to publish? Always yes for a manual run;
+  # for a scheduled run or a push, see .github/ci/needs-rebuild.sh.
   check:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest

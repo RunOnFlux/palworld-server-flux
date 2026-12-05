@@ -1,5 +1,5 @@
 #!/bin/bash
-# Which upstream release does this build use, and does the scheduled run have anything to publish?
+# Which upstream release does this build use, and does a scheduled or push run have anything to publish?
 #
 #   .github/ci/needs-rebuild.sh <image> <upstream repo>
 #
@@ -14,11 +14,12 @@
 #                the old layer, applies nothing, and gives back the published image - which
 #                the next check finds still missing the same updates (palworld 2026-11-30).
 #
-# A push or a manual run always builds. A SCHEDULED run (Mondays) builds only when there is
-# something to apply, because every image published as :latest restarts every server running it
+# A manual run always builds (and the publish gate still refuses to push an image that is
+# the published one). A SCHEDULED run (Mondays) or a PUSH to main builds only when there is
+# something to apply - a push that touches no image input (CI, tests, README) builds nothing - because every image published as :latest restarts every server running it
 # (FluxOS compares each app's tag digest every six hours and soft-redeploys onto a new one, with no
 # warning in game), and a rebuild of unchanged inputs still gets a new digest. Three things make a
-# scheduled run build NOW:
+# scheduled or push run build NOW:
 #   1. upstream cut a new STABLE release (vX.Y.Z; :latest, :dev and the v2 / v2.7 aliases are
 #      deliberately ignored, they move with upstream's main branch): the newest differs from the
 #      org.opencontainers.image.base.version label of the published :latest, or
@@ -75,7 +76,7 @@ input_revision="$(git log -1 --format=%H -- "${inputs[@]}")"
 echo "revision=${input_revision}" >>"${out}"
 echo "image inputs last changed in ${input_revision:0:12}"
 
-if [ "${GITHUB_EVENT_NAME:-}" != "schedule" ]; then
+if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ] || [ -z "${GITHUB_EVENT_NAME:-}" ]; then
   echo "fresh=false" >>"${out}"
   echo "build=true" >>"${out}"
   echo "a ${GITHUB_EVENT_NAME:-manual} run: building"
