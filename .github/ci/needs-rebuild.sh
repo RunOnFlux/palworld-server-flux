@@ -8,6 +8,7 @@
 # Writes to $GITHUB_OUTPUT:
 #   version      the upstream STABLE release (vX.Y.Z) to build on: FORCE_VERSION, or the newest
 #   build        true or false
+#   revision     the last commit that touched an image input (what the build records)
 #   fresh        true when the build is FOR package updates: the build then skips the cache.
 #                The package step's instruction never changes, so a cached build replays
 #                the old layer, applies nothing, and gives back the published image - which
@@ -51,6 +52,29 @@ fi
 echo "version=${version}" >>"${out}"
 echo "newest stable upstream release: ${version}"
 
+# The image inputs: the Dockerfile, VERSION, and every path a COPY/ADD takes.
+inputs=(Dockerfile VERSION)
+while read -r line; do
+  read -ra words <<<"${line}"
+  words=("${words[@]:1}")
+  sources=()
+  for w in "${words[@]}"; do
+    [[ "${w}" == --* ]] || sources+=("${w}")
+  done
+  unset 'sources[${#sources[@]}-1]'
+  inputs+=("${sources[@]}")
+# (A COPY continued with a trailing backslash is joined first.)
+done < <(sed -e ':a' -e '/\\$/{N;s/\\\n/ /;ba}' Dockerfile | grep -E '^(COPY|ADD)[[:space:]]' | grep -v -- '--from=' || true)
+
+# The revision the image is built from: the last commit that touched an input. The build
+# records it (FLUX_IMAGE_VERSION, the revision label, the commit tag), so a commit to CI,
+# tests or docs builds the very image already published - which publish-gate.sh then
+# refuses to push again - instead of an image that differs only by the commit it names.
+input_revision="$(git log -1 --format=%H -- "${inputs[@]}")"
+[ -n "${input_revision}" ] || input_revision="$(git rev-parse HEAD)"
+echo "revision=${input_revision}" >>"${out}"
+echo "image inputs last changed in ${input_revision:0:12}"
+
 if [ "${GITHUB_EVENT_NAME:-}" != "schedule" ]; then
   echo "fresh=false" >>"${out}"
   echo "build=true" >>"${out}"
@@ -85,18 +109,6 @@ fi
 head_sha="$(git rev-parse HEAD)"
 revision="$(published_label org.opencontainers.image.revision)"
 pending=false
-inputs=(Dockerfile VERSION)
-while read -r line; do
-  read -ra words <<<"${line}"
-  words=("${words[@]:1}")
-  sources=()
-  for w in "${words[@]}"; do
-    [[ "${w}" == --* ]] || sources+=("${w}")
-  done
-  unset 'sources[${#sources[@]}-1]'
-  inputs+=("${sources[@]}")
-# (A COPY continued with a trailing backslash is joined first.)
-done < <(sed -e ':a' -e '/\\$/{N;s/\\\n/ /;ba}' Dockerfile | grep -E '^(COPY|ADD)[[:space:]]' | grep -v -- '--from=' || true)
 if [ -z "${revision}" ]; then
   pending=true
   now+=("the published image records no revision (built before this check): pending")

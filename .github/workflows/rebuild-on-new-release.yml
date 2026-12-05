@@ -62,6 +62,7 @@ jobs:
     outputs:
       build: ${{ steps.check.outputs.build }}
       fresh: ${{ steps.check.outputs.fresh }}
+      revision: ${{ steps.check.outputs.revision }}
       version: ${{ steps.check.outputs.version }}
     steps:
       - uses: actions/checkout@v4
@@ -111,11 +112,11 @@ jobs:
           outputs: type=oci,dest=/tmp/candidate.tar
           build-args: |
             PALWORLD_VERSION=${{ needs.check.outputs.version }}
-            FLUX_IMAGE_VERSION=${{ github.sha }}
+            FLUX_IMAGE_VERSION=${{ needs.check.outputs.revision }}
           labels: |
             org.opencontainers.image.base.name=docker.io/${{ env.BASE_REPO }}:${{ needs.check.outputs.version }}
             org.opencontainers.image.base.version=${{ needs.check.outputs.version }}
-            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.revision=${{ needs.check.outputs.revision }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -140,14 +141,14 @@ jobs:
           push: true
           build-args: |
             PALWORLD_VERSION=${{ needs.check.outputs.version }}
-            FLUX_IMAGE_VERSION=${{ github.sha }}
+            FLUX_IMAGE_VERSION=${{ needs.check.outputs.revision }}
           tags: |
             ${{ env.IMAGE_NAME }}:latest
-            ${{ env.IMAGE_NAME }}:${{ github.sha }}
+            ${{ env.IMAGE_NAME }}:${{ needs.check.outputs.revision }}
           labels: |
             org.opencontainers.image.base.name=docker.io/${{ env.BASE_REPO }}:${{ needs.check.outputs.version }}
             org.opencontainers.image.base.version=${{ needs.check.outputs.version }}
-            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.revision=${{ needs.check.outputs.revision }}
           cache-from: type=gha
 
       - name: Pushed what the gate compared
