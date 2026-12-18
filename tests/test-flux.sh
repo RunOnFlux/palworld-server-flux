@@ -336,8 +336,11 @@ check "the REST API is on" True "$(printf '%s' "${seeded}" | grep -o 'RESTAPIEna
 check "the autosave is 60" 60.000000 "$(printf '%s' "${seeded}" | grep -o 'AutoSaveSpan=[^,)]*' | cut -d= -f2)"
 check "the admin password is 24 characters" 24 "$(printf '%s' "${seeded}" | grep -o 'AdminPassword="[^"]*"' | sed 's/.*="//;s/"//' | tr -d '\n' | wc -c)"
 check "the password has no look-alike characters" "" "$(printf '%s' "${seeded}" | grep -o 'AdminPassword="[^"]*"' | sed 's/.*="//;s/"//' | tr -d 'a-km-zA-HJ-NP-Z2-9')"
+keys_of() { tr -d '\r' | grep -o 'OptionSettings=.*' | sed 's/^OptionSettings=(//; s/)$//' | grep -oE '[A-Za-z_0-9]+=' | sort -u; }
 check "every other setting is carried over" \
-  "$(grep -c '=' "${FLUX_DEFAULT_INI}")" "$(printf '%s\n' "${seeded}" | grep -c '=')"
+  "$(keys_of <"${FLUX_DEFAULT_INI}" | wc -l)" "$(printf '%s\n' "${seeded}" | keys_of | wc -l)"
+check "the baked default has Epic crossplay" 1 "$(tr -d '\r' <"${FLUX_DEFAULT_INI}" | grep -c 'CrossplayPlatforms=(Steam,Xbox,PS5,Mac,Epic)')"
+check "the baked default is one OptionSettings line, CRLF" "1 yes" "$(grep -c 'OptionSettings=(' "${FLUX_DEFAULT_INI}") $(grep -q $'\r' "${FLUX_DEFAULT_INI}" && echo yes || echo no)"
 check "two seeds do not share a password" different \
   "$([ "$(flux_generate_password)" = "$(flux_generate_password)" ] && echo same || echo different)"
 

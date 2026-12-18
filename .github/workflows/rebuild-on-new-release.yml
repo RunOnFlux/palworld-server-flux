@@ -24,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       force_version:
-        description: 'Upstream tag to build (e.g. v2.7.2). Blank = newest stable.'
+        description: 'Upstream tag to build (e.g. v2.8.2). Blank = newest stable.'
         required: false
         default: ''
       publish:

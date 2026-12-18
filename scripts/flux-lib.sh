@@ -383,11 +383,11 @@ FLUX_MODS_DIR="${FLUX_MODS_DIR:-/palworld/Pal/Content/Paks/~mods}"
 flux_mods_note() {
   local dir="${FLUX_MODS_DIR}" count names
   [ -d "${dir}" ] || return 0
-  count=$(find "${dir}" -maxdepth 1 -type f -name '*.pak' 2>/dev/null | wc -l)
+  count=$(find "${dir}" -maxdepth 1 -type f -iname '*.pak' 2>/dev/null | wc -l)
   [ "${count:-0}" -gt 0 ] || return 0
-  names=$(find "${dir}" -maxdepth 1 -type f -name '*.pak' -printf '%f, ' 2>/dev/null | sed 's/, $//')
+  names=$(find "${dir}" -maxdepth 1 -type f -iname '*.pak' -printf '%f, ' 2>/dev/null | tr '\n' ' ' | sed 's/, $//')
   flux_log "${count} mod pak(s) in ${dir}: ${names}"
-  flux_log "if the game dies seconds after the engine starts (negative allocation), suspect a pak made before Palworld 1.1: rename it to .pak.disabled and start again"
+  flux_log "if the game dies seconds after the engine starts (negative allocation), suspect a pak made before Palworld 1.1 (the log shows \"Ran out of memory allocating 18446744...\" then Signal 11): rename one pak at a time to .pak.disabled and start again"
   return 0
 }
 
@@ -996,7 +996,7 @@ flux_seed_ini_if_missing() {
     return 0
   fi
 
-  if [ -r "${FLUX_GAME_DEFAULT_INI}" ]; then
+  if [ -r "${FLUX_GAME_DEFAULT_INI}" ] && flux_ini_is_populated "${FLUX_GAME_DEFAULT_INI}"; then
     base="${FLUX_GAME_DEFAULT_INI}"
   elif [ -r "${FLUX_DEFAULT_INI}" ]; then
     base="${FLUX_DEFAULT_INI}"
