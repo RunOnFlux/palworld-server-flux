@@ -148,7 +148,7 @@ release (`vX.Y.Z` only, never `:latest`/`:dev`) when one appears. Needs
   is still being written.
 - **The engine writes no log unless we ask for it.** `-log` goes onto the game's
   own `PalServer.sh` once per generation (`flux_enable_engine_log`), because
-  upstream 2.7.3 builds `STARTCOMMAND` from a fixed list of env vars with no hook
+  upstream 2.8.x builds `STARTCOMMAND` from a fixed list of env vars with no hook
   for an extra argument — an `EXTRA_ARGS` upstream is where this belongs, the way
   the admin password was. SteamCMD rewrites that launcher on every install, so the
   patch is per generation and idempotent, and the first generation of a brand new
