@@ -651,6 +651,19 @@ check "and deleted from the data volume" "1" "$(status test -e "${lt}/old.log")"
 check "migrating with nothing to migrate is harmless" "0" "$(FLUX_LOG="${lt}/mig.log" status flux_log_migrate "${lt}/old.log")"
 rm -rf "${lt}"
 
+# --- mods note
+mt="$(mktemp -d)"
+lg="${mt}/note.log"
+check "no mods dir: silent" "" "$(FLUX_LOG="${lg}" FLUX_MODS_DIR="${mt}/none" flux_mods_note 2>&1; cat "${lg}" 2>/dev/null)"
+mkdir -p "${mt}/mods"
+check "empty mods dir: silent" "" "$(FLUX_LOG="${lg}" FLUX_MODS_DIR="${mt}/mods" flux_mods_note 2>&1; cat "${lg}" 2>/dev/null)"
+touch "${mt}/mods/A_P.pak" "${mt}/mods/B.pak.disabled"
+out="$(FLUX_LOG="${lg}" FLUX_MODS_DIR="${mt}/mods" flux_mods_note 2>&1)"
+check "names the live pak" "1" "$(printf '%s' "${out}" | grep -c '1 mod pak(s).*A_P.pak')"
+check "ignores disabled paks" "0" "$(printf '%s' "${out}" | grep -c 'B.pak')"
+check "mentions 1.1 suspicion" "1" "$(printf '%s' "${out}" | grep -c 'before Palworld 1.1')"
+rm -rf "${mt}"
+
 if [ "${failures}" -eq 0 ]; then
   echo "all tests passed"
 else

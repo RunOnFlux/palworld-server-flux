@@ -372,6 +372,25 @@ flux_crash_dump_count() {
   printf '%s' "${n:-0}"
 }
 
+# Override paks made before Palworld 1.1 can stop a 1.1 server from starting: the engine
+# dies one to four seconds after launch with a negative allocation (an impossible
+# malloc size, SIGSEGV), before it reads a config or a save, and the supervisor loops
+# until it gives up. Seen 2026-12-18 with a pak that overrode BP_PalGameSetting. The
+# log shows nothing that points at the mods, so name them at the start of every
+# generation. Never fails and never touches a pak: removing one is the customer's call.
+FLUX_MODS_DIR="${FLUX_MODS_DIR:-/palworld/Pal/Content/Paks/~mods}"
+
+flux_mods_note() {
+  local dir="${FLUX_MODS_DIR}" count names
+  [ -d "${dir}" ] || return 0
+  count=$(find "${dir}" -maxdepth 1 -type f -name '*.pak' 2>/dev/null | wc -l)
+  [ "${count:-0}" -gt 0 ] || return 0
+  names=$(find "${dir}" -maxdepth 1 -type f -name '*.pak' -printf '%f, ' 2>/dev/null | sed 's/, $//')
+  flux_log "${count} mod pak(s) in ${dir}: ${names}"
+  flux_log "if the game dies seconds after the engine starts (negative allocation), suspect a pak made before Palworld 1.1: rename it to .pak.disabled and start again"
+  return 0
+}
+
 # How many to keep. Nothing has ever deleted these: they land on the one directory
 # that survives a redeploy, which is the customer's paid storage, and a world that
 # crashes the way 1785894699157 does adds five a day forever. 0 disables pruning.
@@ -553,7 +572,7 @@ flux_capture_fault() {
 #   ERROR FILE_IO_POSIX.CC:145] open /palworld/Pal/Saved/Logs/Pal.log
 #   ERROR CRASH_REPORT_EXCEPTION_HANDLER.CC:284] attachment /palworld/Pal/Saved/Logs/Pal.log
 #
-# UE writes it when the server is launched with -log, and upstream 2.7.3 has no way
+# UE writes it when the server is launched with -log, and upstream 2.8.x has no way
 # to add an argument: start.sh assembles STARTCOMMAND from a fixed list of env
 # vars (PORT, QUERY_PORT, COMMUNITY, PALWORLD_ALLOW_NEGATIVE_DELTA_TIME, the
 # threading pair, ENABLE_GAMEDATA_API) and stops. An EXTRA_ARGS upstream is the

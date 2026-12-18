@@ -9,12 +9,12 @@
 # never :dev. .github/workflows/rebuild-on-new-release.yml bumps this
 # automatically when upstream cuts a release, passing the tag as
 # --build-arg PALWORLD_VERSION; the default below is the fallback for local
-# builds. Override with: docker build --build-arg PALWORLD_VERSION=v2.7.2 .
-ARG PALWORLD_VERSION=v2.7.2
+# builds. Override with: docker build --build-arg PALWORLD_VERSION=v2.8.2 .
+ARG PALWORLD_VERSION=v2.8.2
 FROM thijsvanloef/palworld-server-docker:${PALWORLD_VERSION}
 
 # Repeated after FROM: an ARG declared before it is out of scope afterwards.
-ARG PALWORLD_VERSION=v2.7.2
+ARG PALWORLD_VERSION=v2.8.2
 ARG FLUX_IMAGE_VERSION=dev
 
 # The base is a release tag, not a digest, and its Debian packages age between upstream releases.

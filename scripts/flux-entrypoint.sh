@@ -133,6 +133,7 @@ start_generation() {
   # it lands on is the customer's and is never emptied by anything else.
   flux_prune_crash_dumps
   crash_dumps="$(flux_crash_dump_count)"
+  flux_mods_note
 
   # Before anything reads it: a server with no settings file gets one, with the
   # REST API on and an admin password, which is what everything else here depends

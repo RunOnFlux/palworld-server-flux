@@ -141,7 +141,7 @@ disappear:
 - the last `FLUX_FAULT_LOG_LINES` lines of the engine's own log under
   `Pal/Saved/Logs`. Only its `[LOG]` lines reach stdout; that file has the rest.
   The game does not write it on its own — its crash handler goes looking for
-  exactly that path and fails, every time — and upstream 2.7.3 has no way to pass
+  exactly that path and fails, every time — and upstream 2.8.x has no way to pass
   the `-log` that would make it, so this image adds the argument to the game's own
   launcher once per generation (`FLUX_ENGINE_LOG`). UE rotates the previous log on
   every launch, and a server that restarts ten times a day would leave ten
